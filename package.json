@@ -7,7 +7,7 @@
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
-    "setup": "prisma db push --skip-generate --accept-data-loss && prisma generate && tsx prisma/seed.ts",
+    "setup": "node scripts/ensure-env.mjs && prisma db push --skip-generate --accept-data-loss && prisma generate && tsx prisma/seed.ts",
     "db:seed": "tsx prisma/seed.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",

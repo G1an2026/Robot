@@ -36,6 +36,7 @@ export type DomainEventType =
   | "escalation.raised"
   | "handoff.assigned"
   | "knowledge.proposed"
+  | "governance.changed"
   | "followup.created"
   | "followup.closed"
   | "client.report.published"

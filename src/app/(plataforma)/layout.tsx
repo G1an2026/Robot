@@ -23,6 +23,8 @@ export default async function PlataformaLayout({ children }: { children: ReactNo
     { href: "/financeiro", label: "Financeiro", show: can(person, "finance.read") },
     { href: "/pessoas", label: "Pessoas", show: can(person, "people.read") },
     { href: "/memoria", label: "Memória", show: true },
+    { href: "/agentes", label: "Agentes", show: true },
+    { href: "/governanca", label: "Governança", show: can(person, "governance.read") },
   ].filter((i) => i.show);
   return (
     <div className="min-h-[calc(100dvh-24px)]">

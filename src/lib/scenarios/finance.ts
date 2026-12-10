@@ -16,6 +16,12 @@ import { fmtDate } from "@/lib/format";
 
 export const INVOICE_LIMIT_CENTS = 1_500_000;
 
+/** Limite vigente da matriz de alçadas (editável na governança); o padrão do MVP é R$ 15.000. */
+export async function invoiceLimit(): Promise<number> {
+  const rule = await db.authorityRule.findUnique({ where: { act: "invoice" } });
+  return rule?.limitCents ?? INVOICE_LIMIT_CENTS;
+}
+
 type Tone = "formal" | "firme" | "cordial";
 
 function toneFor(days: number): Tone {
@@ -122,6 +128,7 @@ registerContinuation("invoices.prepare", async ({ approval, decision, actor }) =
   const tools = new Toolbelt({ agentCode: "financeiro", approvalId: approval.id, reason: `Cobranças liberadas por ${actor.name}` });
   const xerife = new Toolbelt({ agentCode: "xerife", reason: "Cobranças registradas no painel como tarefas" });
   const drafts: Array<{ inv: Invoice; tone: Tone; messageId: string; seat: string }> = [];
+  const limit = await invoiceLimit();
   for (const p of picks) {
     const contact = await db.contact.findFirst({ where: { clientId: p.inv.clientId }, orderBy: { name: "asc" } });
     const client = name(p.inv.clientId);
@@ -133,7 +140,7 @@ registerContinuation("invoices.prepare", async ({ approval, decision, actor }) =
       clientId: p.inv.clientId,
     });
     await tools.call("finance.draft_invoice", { invoiceId: p.inv.id, collectionStatus: "rascunho", tone: p.tone });
-    const seat = p.inv.amountCents > INVOICE_LIMIT_CENTS ? "gestao" : "financeiro";
+    const seat = p.inv.amountCents > limit ? "gestao" : "financeiro";
     await xerife.call("task.create", { title: `Cobrança ${p.inv.number} · ${client} (${TONE_LABEL[p.tone]})`, seatCode: seat, agentCode: "financeiro", dueAt: addDays(at, 2).toISOString(), approvalRequired: true, priority: p.days > 60 ? "alta" : "normal" });
     drafts.push({ inv: p.inv, tone: p.tone, messageId: draft.data.messageId, seat });
   }
@@ -146,7 +153,7 @@ registerContinuation("invoices.prepare", async ({ approval, decision, actor }) =
     kind: "digest",
     scope: "financeiro",
     title: "Caixa em 90 dias",
-    body: `${formatCents(expected)} em faturas abertas a vencer e ${formatCents(recovering)} em três cobranças preparadas em ${fmtDate(at)}. Nenhuma cobrança sai sem aprovação: acima de ${formatCents(INVOICE_LIMIT_CENTS)}, aprova a sócia.`,
+    body: `${formatCents(expected)} em faturas abertas a vencer e ${formatCents(recovering)} em três cobranças preparadas em ${fmtDate(at)}. Nenhuma cobrança sai sem aprovação: acima de ${formatCents(limit)}, aprova a sócia.`,
   });
 
   const above = drafts.filter((d) => d.seat === "gestao");
@@ -155,7 +162,7 @@ registerContinuation("invoices.prepare", async ({ approval, decision, actor }) =
     personId: actor.id,
     kind: "confirmacao",
     authorAgent: "financeiro",
-    body: `Redigi ${drafts.length} cobranças em tons diferentes. ${above.length ? `${above.length === 1 ? "A acima" : `As ${above.length} acima`} de ${formatCents(INVOICE_LIMIT_CENTS)} (${above.map((d) => name(d.inv.clientId)).join(" e ")}) ${above.length === 1 ? "foi" : "foram"} para Helena Prado, pela alçada. ` : ""}${mine.length ? "A outra fica com você." : ""} O painel recebeu as tarefas e a projeção de 90 dias.`.trim(),
+    body: `Redigi ${drafts.length} cobranças em tons diferentes. ${above.length ? `${above.length === 1 ? "A acima" : `As ${above.length} acima`} de ${formatCents(limit)} (${above.map((d) => name(d.inv.clientId)).join(" e ")}) ${above.length === 1 ? "foi" : "foram"} para Helena Prado, pela alçada. ` : ""}${mine.length ? "A outra fica com você." : ""} O painel recebeu as tarefas e a projeção de 90 dias.`.trim(),
     cards: [{ type: "contexto", title: "Cobranças preparadas", lines: drafts.map((d) => `${name(d.inv.clientId)} · ${formatCents(d.inv.amountCents)} · ${d.tone}`), href: "/financeiro?aba=receber" }],
     continuation: true,
   });
@@ -178,7 +185,7 @@ registerContinuation("invoices.prepare", async ({ approval, decision, actor }) =
       toPersonId,
       continuation_for: actor.id,
       message: {
-        body: `Cobrança da ${client}: fatura ${d.inv.number}, ${formatCents(d.inv.amountCents)}, em tom de ${TONE_LABEL[d.tone]}.${d.seat === "gestao" ? ` Está acima da alçada do Financeiro (${formatCents(INVOICE_LIMIT_CENTS)}), por isso vem para você.` : ""} Envio?`,
+        body: `Cobrança de ${client}: fatura ${d.inv.number}, ${formatCents(d.inv.amountCents)}, em tom de ${TONE_LABEL[d.tone]}.${d.seat === "gestao" ? ` Está acima da alçada do Financeiro (${formatCents(limit)}), por isso vem para você.` : ""} Envio?`,
         actions: [
           { label: "Aprovar e enviar", intent: "approve", primary: true },
           { label: "Ver e-mail", intent: "open", href: conv ? `/conversas/${conv.id}/mensagem/${d.messageId}` : "/financeiro?aba=receber" },

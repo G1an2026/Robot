@@ -152,7 +152,7 @@ export function Bubble({ message: m, ownerFirst, readOnly, busy, matterCode, onA
           <CardView key={i} card={c} />
         ))}
         {m.actions.length > 0 && (
-          <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <div data-actions className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             {m.actions.map((a, i) => {
               const open = a.intent === "open";
               const disabled = open ? !a.href : !actionable || busy;
