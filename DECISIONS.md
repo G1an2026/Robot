@@ -25,3 +25,7 @@ Escolhas tomadas durante a construção, com o motivo. Uma linha por decisão; a
 - [4] O roteiro de cada cenário é dado declarativo (`src/lib/scenarios`): falas, botões, artefatos, tempos simulados e efeitos. O runtime executa o roteiro; o modelo, quando ligado, só reescreve a fala, e a reescrita é descartada se passar de 900 caracteres.
 - [4] Etapas sem roteiro de cenário usam uma etapa genérica (pedir liberação do entregável), para que os outros fluxos do catálogo também rodem até o fim.
 - [4] Um ajuste pedido na validação final gera versão nova do artefato e a aprovação passa a apontar para ela. Aprovar um pedido cuja versão ficou para trás expira o pedido e reabre a validação na versão atual.
+- [5] Segurar uma bolha (ou o botão "•••", para teclado e mouse) abre copiar, ver fontes e "por que você fez isso". A pergunta sai como texto na conversa, com o código da demanda, e cai no mesmo interpretador.
+- [5] Clipe e microfone são simulados, mas fazem algo: o clipe envia um arquivo fictício que o Intake registra e vincula à demanda em foco; o microfone "dita" uma ordem curta no campo, coerente com o pedido aberto.
+- [5] Na leitura do documento, "Aprovar e enviar" só aparece na versão atual e quando há pedido aberto que cobre o documento; fica bloqueado enquanto houver texto de ajuste escrito e não enviado.
+- [5] A lista mostra a conversa da própria pessoa e, para Sócio, Coordenação e Administração do sistema, as dos outros em supervisão. A atualização ao vivo da lista só avisa qual conversa mudou; o conteúdo vem pela rota com permissão.

@@ -11,7 +11,7 @@ import { Toolbelt } from "@/lib/agents/tools";
 import { AGENT_BY_CODE, agentName } from "@/lib/agents/definitions";
 import { composeAgentMessage, estimateCostCents, MODEL, llmMode } from "@/lib/agents/llm";
 import { FLOW_BY_CODE, type FlowStep } from "./definitions";
-import { STAGE_LABEL, type MessageAction, type MessageCard, type Stage, type StepStatus } from "@/lib/domain";
+import { STAGE_GERUND, STAGE_LABEL, type MessageAction, type MessageCard, type Stage, type StepStatus } from "@/lib/domain";
 import { fmtDate } from "@/lib/format";
 import { SCENARIOS } from "@/lib/scenarios";
 import type { PhaseScript, ScenarioScript, ScriptAction, ScriptCtx, StepScript, Text } from "@/lib/scenarios/types";
@@ -485,15 +485,14 @@ async function completeStep(stepId: string, continuationFor: string | null): Pro
   const ctx = await buildCtx(step);
 
   // Mensagem de bastão em uma linha: onde a demanda está.
-  const line = next
-    ? `Etapa ${step.order} de 7 · ${agentName(step.agentCode)} concluída · ${agentName(next.agentCode)} em ${STAGE_LABEL[next.stage as Stage].toLowerCase()}`
-    : `Etapa 7 de 7 · ${STAGE_LABEL[step.stage as Stage]} concluída · fluxo encerrado`;
+  const line = next ? `Etapa ${next.order} de 7 · ${STAGE_GERUND[next.stage as Stage]}` : "Etapa 7 de 7 · Concluída";
+  const detail = next ? `${agentName(step.agentCode)} entregou · ${agentName(next.agentCode)} trabalhando` : `${agentName(step.agentCode)} entregou · fluxo encerrado`;
   await deliver({
     personId: ctx.approverPersonId,
     kind: "bastao",
     authorAgent: "xerife",
     body: line,
-    cards: [{ type: "etapa", title: line, lines: [String(step.order)], href: `/demandas/${step.matterId}` }],
+    cards: [{ type: "etapa", title: line, lines: [String(next?.order ?? 8), detail], href: `/demandas/${step.matterId}` }],
     matterId: step.matterId,
     stepId,
     continuation: true,

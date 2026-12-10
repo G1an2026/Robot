@@ -359,6 +359,8 @@ async function reassign(person: PersonCtx, targetId: string, targetName: string,
 
 async function note(person: PersonCtx, text: string, matterId: string | null): Promise<EngineResult> {
   const matter = matterId ? await db.matter.findUnique({ where: { id: matterId } }) : null;
+  const file = text.match(/^Arquivo recebido: ([^\s(]+)/)?.[1];
+  if (file) return receiveFile(person, file, matter);
   await audit({ actor: human(person), action: "conversation.note", entity: matter ? "Matter" : "Conversation", entityId: matter?.id ?? person.id, matterId: matter?.id ?? null, after: { text }, reason: "Anotação feita na conversa", channel: "whatsapp" });
   if (matter) {
     await new Toolbelt({ agentCode: "xerife", matterId: matter.id, reason: `Anotação de ${person.name} na conversa` }).call("panel.update", { kind: "activity", type: "nota", subject: `Nota de ${person.name.split(" ")[0]}`, body: text, clientId: matter.clientId });
@@ -370,6 +372,17 @@ async function note(person: PersonCtx, text: string, matterId: string | null): P
       : `Anotei. Para dar uma ordem, use uma frase direta: "pode seguir", "como está a Nordeste", "passa para a Camila" ou "pausa até segunda".`,
     { matterId },
   );
+  return { ok: true };
+}
+
+/** Mídia recebida pela conversa (simulada): o Intake registra o arquivo e vincula à demanda em foco. */
+async function receiveFile(person: PersonCtx, file: string, matter: { id: string; code: string; clientId: string } | null): Promise<EngineResult> {
+  const kind = file.endsWith(".pdf") ? "contrato" : file.endsWith(".xlsx") ? "planilha" : "imagem";
+  const doc = await db.document.create({
+    data: { name: file, kind, status: "recebido", source: `Enviado por ${person.name} na conversa`, contentText: "Arquivo simulado de demonstração.", matterId: matter?.id ?? null, clientId: matter?.clientId ?? null, createdByAgent: "intake" },
+  });
+  await audit({ actor: agentActor("intake", "Intake"), action: "document.received", entity: "Document", entityId: doc.id, matterId: matter?.id ?? null, after: { name: file, kind }, reason: `Arquivo recebido de ${person.name} pela conversa`, channel: "whatsapp" });
+  await reply(person, matter ? `Recebi ${file}. Classifiquei como ${kind} e vinculei à ${matter.code}. Fica disponível para a equipe da demanda.` : `Recebi ${file}. Diga a qual demanda ele pertence e eu vinculo.`, { agent: "intake", matterId: matter?.id ?? null, kind: "confirmacao" });
   return { ok: true };
 }
 
