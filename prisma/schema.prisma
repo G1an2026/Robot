@@ -1,0 +1,808 @@
+// Escritório Inteligente · modelo de dados (seção 9 do briefing).
+// Enums vivem em src/lib/domain.ts; o SQLite guarda texto. Datas em UTC; exibição em America/Sao_Paulo.
+// Todo registro operacional carrega createdByAgent ou createdBySeat para a trilha.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────── Núcleo operacional ─────────────
+
+model Office {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  timezone     String
+  demoMode     Boolean  @default(true)
+  demoSpeed    Int      @default(4)
+  clockSkewMs  Float    @default(0)
+  clockResetAt DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Seat {
+  id                 String   @id @default(cuid())
+  code               String   @unique
+  name               String
+  class              String
+  delegationDefault  Int
+  approvalLimitCents Int      @default(0)
+  substituteSeatId   String?
+  status             String
+  createdBySeat      String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  people             Person[]
+}
+
+model Person {
+  id          String    @id @default(cuid())
+  key         String    @unique
+  name        String
+  email       String
+  phone       String
+  role        String
+  initials    String
+  status      String
+  demoRole    String    @default("")
+  absentUntil DateTime?
+  seatId      String
+  seat        Seat      @relation(fields: [seatId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Allocation {
+  id        String   @id @default(cuid())
+  seatCode  String
+  clientId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([seatCode, clientId])
+}
+
+model Client {
+  id               String    @id @default(cuid())
+  key              String    @unique
+  name             String
+  legalName        String
+  segment          String
+  status           String
+  riskLevel        String
+  annualValueCents Int
+  portalToken      String    @unique
+  summary          String    @default("")
+  purpose          String    @default("")
+  retentionMonths  Int       @default(60)
+  sharingRule      String    @default("")
+  lastContactAt    DateTime?
+  createdByAgent   String?
+  createdBySeat    String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model Matter {
+  id             String    @id @default(cuid())
+  code           String    @unique
+  title          String
+  area           String
+  universe       String
+  stage          String
+  status         String
+  priority       String
+  riskLevel      String
+  ownerSeatId    String
+  clientId       String
+  contractId     String?
+  serviceCode    String?
+  openedAt       DateTime
+  dueAt          DateTime?
+  closedAt       DateTime?
+  pausedUntil    DateTime?
+  summary        String    @default("")
+  aiCostCents    Int       @default(0)
+  createdByAgent String?
+  createdBySeat  String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([stage])
+  @@index([ownerSeatId])
+  @@index([clientId])
+}
+
+model Task {
+  id                String    @id @default(cuid())
+  title             String
+  status            String
+  priority          String    @default("normal")
+  assigneeSeatId    String
+  assigneeAgentCode String?
+  matterId          String?
+  dueAt             DateTime?
+  dependsOnTaskId   String?
+  approvalRequired  Boolean   @default(false)
+  order             Int       @default(0)
+  createdByAgent    String?
+  createdBySeat     String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([assigneeSeatId])
+  @@index([status])
+  @@index([matterId])
+}
+
+model Deadline {
+  id                String   @id @default(cuid())
+  title             String
+  type              String
+  dueAt             DateTime
+  status            String
+  source            String
+  criticality       String
+  matterId          String
+  responsibleSeatId String?
+  createdByAgent    String?
+  createdBySeat     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([matterId])
+  @@index([dueAt])
+}
+
+model Document {
+  id               String   @id @default(cuid())
+  name             String
+  kind             String
+  version          Int      @default(1)
+  status           String
+  source           String
+  contentText      String   @default("")
+  hash             String   @default("")
+  matterId         String?
+  clientId         String?
+  sharedWithClient Boolean  @default(false)
+  flagged          Boolean  @default(false)
+  createdByAgent   String?
+  createdBySeat    String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([matterId])
+}
+
+/// Mensagem externa (e-mail, portal). A conversa de WhatsApp vive em ConversationMessage.
+model Message {
+  id             String   @id @default(cuid())
+  direction      String
+  channel        String
+  fromAddr       String
+  toAddr         String
+  subject        String
+  body           String
+  receivedAt     DateTime
+  status         String
+  urgency        String   @default("normal")
+  draftReply     String?
+  draftStatus    String?
+  matterId       String?
+  clientId       String?
+  flagged        Boolean  @default(false)
+  createdByAgent String?
+  createdBySeat  String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Artifact {
+  id             String    @id @default(cuid())
+  lineage        String
+  type           String
+  title          String
+  content        String
+  summary        String    @default("")
+  version        Int
+  status         String
+  sources        Json
+  matterId       String?
+  clientId       String?
+  authorAgent    String
+  approvedBy     String?
+  approvedAt     DateTime?
+  sentAt         DateTime?
+  publishedAt    DateTime?
+  changeNote     String?
+  createdByAgent String?
+  createdBySeat  String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([lineage, version])
+  @@index([matterId])
+}
+
+model Approval {
+  id               String    @id @default(cuid())
+  kind             String
+  title            String
+  effect           String    @default("")
+  riskLevel        String
+  requiredSeatCode String
+  requestedByAgent String
+  status           String
+  decision         String?
+  comment          String?
+  decidedBy        String?
+  decidedAt        DateTime?
+  matterId         String?
+  stepExecutionId  String?
+  artifactId       String?
+  artifactVersion  Int?
+  continuation     String
+  payload          Json
+  delegationLevel  Int       @default(2)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([requiredSeatCode])
+  @@index([status])
+}
+
+// ───────────── CRM ─────────────
+
+model Contact {
+  id             String    @id @default(cuid())
+  clientId       String
+  name           String
+  role           String
+  email          String
+  phone          String
+  consent        Boolean   @default(false)
+  lastTouchAt    DateTime?
+  createdBySeat  String?
+  createdByAgent String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Lead {
+  id             String    @id @default(cuid())
+  name           String
+  company        String
+  source         String
+  stage          String
+  score          Int
+  ownerSeatId    String
+  nextActionAt   DateTime?
+  notes          String    @default("")
+  createdByAgent String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Opportunity {
+  id              String    @id @default(cuid())
+  title           String
+  leadId          String?
+  clientId        String?
+  serviceCode     String
+  valueCents      Int
+  stage           String
+  probability     Int
+  expectedCloseAt DateTime?
+  ownerSeatId     String
+  nextStep        String    @default("")
+  createdByAgent  String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Activity {
+  id             String   @id @default(cuid())
+  type           String
+  subject        String
+  body           String
+  occurredAt     DateTime
+  contactId      String?
+  opportunityId  String?
+  clientId       String?
+  createdByAgent String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Contract {
+  id             String   @id @default(cuid())
+  clientId       String
+  code           String   @unique
+  title          String
+  type           String
+  startAt        DateTime
+  endAt          DateTime
+  valueCents     Int
+  renewalType    String
+  noticeDays     Int
+  status         String
+  nextAction     String   @default("")
+  documentId     String?
+  createdByAgent String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([endAt])
+}
+
+model ServiceCatalog {
+  id              String   @id @default(cuid())
+  code            String   @unique
+  name            String
+  universe        String
+  defaultFlowCode String
+  billingModel    String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// ───────────── ERP financeiro ─────────────
+
+model Invoice {
+  id               String    @id @default(cuid())
+  number           String    @unique
+  clientId         String
+  matterId         String?
+  amountCents      Int
+  issuedAt         DateTime
+  dueAt            DateTime
+  paidAt           DateTime?
+  status           String
+  agingDays        Int       @default(0)
+  collectionStatus String    @default("nenhuma")
+  createdByAgent   String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([status])
+}
+
+model Expense {
+  id             String    @id @default(cuid())
+  supplier       String
+  category       String
+  amountCents    Int
+  dueAt          DateTime
+  paidAt         DateTime?
+  status         String
+  costCenter     String
+  createdByAgent String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model TimeEntry {
+  id             String   @id @default(cuid())
+  personId       String
+  matterId       String
+  minutes        Int
+  description    String
+  date           DateTime
+  billable       Boolean  @default(true)
+  createdByAgent String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model CashProjection {
+  id             String   @id @default(cuid())
+  weekStart      DateTime
+  month          String
+  inflowCents    Int
+  outflowCents   Int
+  balanceCents   Int
+  scenario       String
+  createdByAgent String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model FeeProposal {
+  id             String   @id @default(cuid())
+  opportunityId  String
+  model          String
+  amountCents    Int
+  status         String
+  createdByAgent String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+// ───────────── Fluxo, agentes e conversa ─────────────
+
+model FlowDefinition {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  universe  String
+  steps     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model FlowInstance {
+  id             String   @id @default(cuid())
+  matterId       String   @unique
+  definitionCode String
+  scenario       String?
+  currentStep    Int
+  status         String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model StepExecution {
+  id               String    @id @default(cuid())
+  flowInstanceId   String
+  matterId         String
+  order            Int
+  stage            String
+  agentCode        String
+  deliverable      String
+  gate             String
+  approverSeatCode String
+  assignedPersonId String?
+  status           String
+  phase            Int       @default(0)
+  instruction      String?
+  releasedBy       String?
+  releasedAt       DateTime?
+  releasedVersion  Int?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  slaHours         Int
+  pausedUntil      DateTime?
+  approvalId       String?
+  artifactId       String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([flowInstanceId, order])
+  @@index([matterId])
+}
+
+model AgentDefinition {
+  id                String   @id @default(cuid())
+  code              String   @unique
+  name              String
+  seatCode          String
+  mission           String
+  universes         Json
+  promptVersion     String
+  tools             Json
+  guardrails        Json
+  speaksWhen        Json
+  escalatesTo       Json
+  defaultDelegation Int
+  status            String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model AgentRun {
+  id          String      @id @default(cuid())
+  agentCode   String
+  matterId    String?
+  stepId      String?
+  trigger     String
+  status      String
+  startedAt   DateTime
+  finishedAt  DateTime?
+  tokensIn    Int         @default(0)
+  tokensOut   Int         @default(0)
+  costCents   Int         @default(0)
+  confidence  Float       @default(0.8)
+  summary     String      @default("")
+  model       String      @default("fixture")
+  fallback    Boolean     @default(false)
+  requestedBy String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  steps       AgentStep[]
+
+  @@index([matterId])
+  @@index([status])
+}
+
+model AgentStep {
+  id         String   @id @default(cuid())
+  runId      String
+  run        AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  index      Int
+  type       String
+  title      String
+  detail     String   @default("")
+  payload    Json
+  durationMs Int      @default(0)
+  at         DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model AgentMessage {
+  id            String    @id @default(cuid())
+  threadId      String
+  matterId      String?
+  fromSeatCode  String
+  fromAgentCode String
+  toSeatCode    String
+  kind          String
+  body          String
+  readAt        DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Conversation {
+  id            String    @id @default(cuid())
+  personId      String    @unique
+  channel       String
+  externalId    String?
+  status        String
+  lastMessageAt DateTime?
+  lastInboundAt DateTime?
+  unreadCount   Int       @default(0)
+  pausedUntil   DateTime?
+  awaitingInput String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model ConversationMessage {
+  id             String    @id @default(cuid())
+  conversationId String
+  direction      String
+  authorType     String
+  authorId       String
+  authorName     String
+  authorRole     String    @default("")
+  kind           String
+  body           String
+  actions        Json
+  cards          Json
+  externalId     String?   @unique
+  status         String
+  state          String?
+  priority       String    @default("normal")
+  matterId       String?
+  stepId         String?
+  approvalId     String?
+  at             DateTime
+  deliverAt      DateTime?
+  respondedAt    DateTime?
+  readAt         DateTime?
+  fallback       Boolean   @default(false)
+  meta           Json
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([conversationId])
+  @@index([state])
+}
+
+model OutboxMessage {
+  id                    String    @id @default(cuid())
+  channel               String
+  to                    String
+  template              String?
+  payload               Json
+  status                String
+  attempts              Int       @default(0)
+  lastError             String?
+  conversationMessageId String?
+  nextAttemptAt         DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+}
+
+model PanelDigest {
+  id          String   @id @default(cuid())
+  scope       String
+  scopeRef    String   @default("")
+  title       String
+  body        String
+  authorAgent String
+  version     Int
+  at          DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model FollowUp {
+  id             String    @id @default(cuid())
+  key            String
+  matterId       String?
+  stepId         String?
+  reason         String
+  detail         String    @default("")
+  agentCode      String
+  targetPersonId String?
+  priority       String
+  dueAt          DateTime
+  status         String
+  messageId      String?
+  handledBy      String?
+  handledAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status])
+  @@index([key])
+}
+
+// ───────────── Conhecimento, governança e suporte ─────────────
+
+model KnowledgeItem {
+  id             String    @id @default(cuid())
+  type           String
+  title          String
+  summary        String
+  body           String
+  tags           Json
+  status         String
+  approvedBy     String?
+  approvedAt     DateTime?
+  usageCount     Int       @default(0)
+  supersededBy   String?
+  createdByAgent String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model DelegationSetting {
+  id        String   @id @default(cuid())
+  seatCode  String
+  agentCode String
+  level     Int
+  updatedBy String
+  reason    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([seatCode, agentCode])
+}
+
+/// Matriz de alçadas (seção 3.4). Editável só pela governança, sempre com auditoria.
+model AuthorityRule {
+  id            String   @id @default(cuid())
+  act           String   @unique
+  label         String
+  approverSeats Json
+  limitCents    Int?
+  rule          String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model AuditEvent {
+  id              String   @id @default(cuid())
+  seq             Int      @unique
+  actorType       String
+  actorId         String
+  actorName       String
+  action          String
+  entity          String
+  entityId        String
+  matterId        String?
+  before          Json
+  after           Json
+  reason          String
+  channel         String
+  delegationLevel Int?
+  model           String?
+  costCents       Int?
+  at              DateTime
+  prevHash        String
+  hash            String
+  createdAt       DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([matterId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  personId  String
+  type      String
+  title     String
+  body      String
+  link      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model IntegrationAccount {
+  id         String    @id @default(cuid())
+  kind       String
+  label      String
+  status     String
+  config     Json
+  lastSyncAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+model Appointment {
+  id             String   @id @default(cuid())
+  title          String
+  at             DateTime
+  clientId       String?
+  matterId       String?
+  seatCode       String
+  createdByAgent String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Absence {
+  id        String   @id @default(cuid())
+  personId  String
+  type      String
+  startAt   DateTime
+  endAt     DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ComplianceRisk {
+  id             String   @id @default(cuid())
+  clientId       String
+  matterId       String?
+  title          String
+  level          String
+  status         String
+  obligations    Json
+  ownerSeat      String
+  createdByAgent String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+/// Trabalho agendado do runtime (substitui fila externa). Sobrevive a reinício do servidor.
+model Job {
+  id        String   @id @default(cuid())
+  kind      String
+  payload   Json
+  runAt     DateTime
+  status    String
+  attempts  Int      @default(0)
+  lastError String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, runAt])
+}
+
+/// Registro de eventos de domínio (seção 6.4).
+model EventLog {
+  id            String   @id @default(cuid())
+  type          String
+  at            DateTime
+  actor         String
+  matterId      String?
+  stepId        String?
+  payload       Json
+  correlationId String
+  createdAt     DateTime @default(now())
+
+  @@index([matterId])
+  @@index([type])
+}
