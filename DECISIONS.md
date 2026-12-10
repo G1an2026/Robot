@@ -29,3 +29,8 @@ Escolhas tomadas durante a construção, com o motivo. Uma linha por decisão; a
 - [5] Clipe e microfone são simulados, mas fazem algo: o clipe envia um arquivo fictício que o Intake registra e vincula à demanda em foco; o microfone "dita" uma ordem curta no campo, coerente com o pedido aberto.
 - [5] Na leitura do documento, "Aprovar e enviar" só aparece na versão atual e quando há pedido aberto que cobre o documento; fica bloqueado enquanto houver texto de ajuste escrito e não enviado.
 - [5] A lista mostra a conversa da própria pessoa e, para Sócio, Coordenação e Administração do sistema, as dos outros em supervisão. A atualização ao vivo da lista só avisa qual conversa mudou; o conteúdo vem pela rota com permissão.
+- [6] "Falar com o agente" é um link para `/falar?texto=…`, que abre a conversa da própria pessoa com a ordem escrita no campo. A plataforma não tem nenhum botão que grave dado operacional.
+- [6] Os campos `ownerSeatId` e `assigneeSeatId` guardam o código do assento (`advogado`), não o id da linha: leitura direta no seed, nos agentes e nas telas.
+- [6] A carga da equipe é estimada como 9 horas por tarefa aberta mais as horas lançadas na semana, sobre 40 horas. É uma visão, não fonte de verdade; o texto de alerta vem do agente de Pessoas.
+- [6] Gráficos de série única (caixa, aging) não têm legenda; o título diz o que mostram e o tooltip dá o valor. Violeta foi validado contra a superfície escura. Sem animação, para leitura imediata e para respeitar movimento reduzido.
+- [6] Agentes e Governança entram no menu só na fase 8, junto com as telas, para não haver link sem destino.
