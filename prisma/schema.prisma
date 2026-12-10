@@ -438,14 +438,16 @@ model FlowDefinition {
 }
 
 model FlowInstance {
-  id             String   @id @default(cuid())
-  matterId       String   @unique
-  definitionCode String
-  scenario       String?
-  currentStep    Int
-  status         String
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id               String   @id @default(cuid())
+  matterId         String   @unique
+  definitionCode   String
+  scenario         String?
+  approverPersonId String?
+  vars             Json?
+  currentStep      Int
+  status           String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 }
 
 model StepExecution {
