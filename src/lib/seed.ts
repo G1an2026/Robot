@@ -228,7 +228,8 @@ export async function seedDatabase(): Promise<{ counts: Record<string, number> }
           status: delivered ? "entregue" : current ? "trabalhando" : "aguardando",
           releasedBy: delivered && gated && approver ? personId(approver.key) : null,
           releasedAt: delivered && gated ? completedAt : null,
-          startedAt: delivered || current ? (stalledStart ?? startedAt) : null,
+          // A etapa atual começou hoje cedo (dentro do SLA), salvo a 0144, parada de propósito.
+          startedAt: delivered ? startedAt : current ? (stalledStart ?? new Date(Math.max(startedAt.getTime(), dt(TODAY, "08:00").getTime()))) : null,
           completedAt: delivered ? completedAt : null,
           slaHours: step.slaHours,
         },

@@ -36,6 +36,10 @@ export type DomainEventType =
   | "escalation.raised"
   | "handoff.assigned"
   | "knowledge.proposed"
+  | "followup.created"
+  | "followup.closed"
+  | "client.report.published"
+  | "invoice.collection_sent"
   | "client.report.ready"
   | "client.system.updated"
   | "audit.recorded";

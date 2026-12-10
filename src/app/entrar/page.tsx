@@ -57,7 +57,10 @@ export default async function EntrarPage() {
             <Link href="/portal" className="underline decoration-line underline-offset-4 hover:text-mint">
               Entrar como cliente
             </Link>{" "}
-            · o ambiente do cliente mostra só o que foi aprovado.
+            · o ambiente do cliente mostra só o que foi aprovado. ·{" "}
+            <Link href="/demo" className="underline decoration-line underline-offset-4 hover:text-mint">
+              Página do apresentador
+            </Link>
           </p>
         </section>
       </div>

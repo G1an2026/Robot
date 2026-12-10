@@ -160,7 +160,7 @@ export default async function DemandaPage({ params, searchParams }: { params: Pr
             { key: "c", header: "Criticidade", cell: (d) => <StatusTag tone={d.criticality === "alta" ? "red" : d.criticality === "media" ? "amber" : "muted"}>{d.criticality}</StatusTag> },
             { key: "s", header: "Estado", cell: (d) => d.status },
             { key: "f", header: "Fonte", cell: (d) => <span className="text-xs text-muted">{d.source}</span> },
-            { key: "x", header: "", cell: (d) => <TalkToAgent compact label="Alterar" text={`Mudar o prazo "${d.title}" da ${matter.code} para `} /> },
+            { key: "x", header: "", cell: (d) => <TalkToAgent compact label="Alterar" text={d.title.startsWith("Aviso") ? `Sobre a ${matter.code}: quero antecipar o aviso para ` : `Mudar o prazo "${d.title}" da ${matter.code} para `} /> },
           ]}
         />
       )}

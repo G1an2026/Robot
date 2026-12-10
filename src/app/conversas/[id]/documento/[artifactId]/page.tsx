@@ -12,7 +12,7 @@ import "@/lib/boot";
 export const dynamic = "force-dynamic";
 
 const STATUS: Record<string, string> = { rascunho: "rascunho", em_revisao: "em revisão", aprovado: "aprovado", enviado: "enviado", publicado: "publicado", obsoleto: "versão anterior" };
-const TYPE: Record<string, string> = { dossie: "Dossiê", nota_tecnica: "Nota técnica", resposta_cliente: "Resposta ao cliente", relatorio: "Relatório", parecer: "Parecer", peticao: "Petição", aditivo: "Aditivo" };
+const TYPE: Record<string, string> = { dossie: "Dossiê", nota_tecnica: "Nota técnica", resposta_cliente: "Resposta ao cliente", relatorio: "Relatório", parecer: "Parecer", peticao: "Petição", aditivo: "Aditivo", relatorio_cliente: "Relatório ao cliente", acordo: "Acordo" };
 
 export default async function DocumentoPage({ params }: { params: Promise<{ id: string; artifactId: string }> }) {
   const { id, artifactId } = await params;

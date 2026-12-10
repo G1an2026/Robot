@@ -340,7 +340,7 @@ async function dispatch(
     case "deadline_change":
       return proposeDeadlineChange(person, intent.date, c.text, c.matterId);
     case "invoices":
-      await reply(person, "Quem cuida das cobranças é o agente Financeiro, com a Sofia. Peça na conversa dela ou abra o painel financeiro.", { cards: [{ type: "contexto", title: "Financeiro", lines: [], href: "/plataforma/financeiro" }] });
+      await reply(person, "Quem cuida das cobranças é o agente Financeiro, com o Paulo. Abra o painel financeiro ou peça a ele.", { cards: [{ type: "contexto", title: "Financeiro", lines: [], href: "/financeiro" }] });
       return { ok: true };
     case "note":
       return note(person, c.text, c.matterId);
@@ -389,9 +389,11 @@ async function receiveFile(person: PersonCtx, file: string, matter: { id: string
 // ───────── Cenário F: mudança de prazo pela conversa ─────────
 
 async function proposeDeadlineChange(person: PersonCtx, date: Date, text: string, matterId: string | null): Promise<EngineResult> {
-  const deadline = matterId
-    ? await db.deadline.findFirst({ where: { matterId, status: { not: "cumprido" } }, orderBy: [{ criticality: "asc" }, { dueAt: "asc" }] })
-    : null;
+  const wantsAviso = /aviso/i.test(text);
+  const named = matterId && wantsAviso ? await db.deadline.findFirst({ where: { matterId, status: { not: "cumprido" }, title: { contains: "viso" } }, orderBy: { dueAt: "asc" } }) : null;
+  const deadline =
+    named ??
+    (matterId ? await db.deadline.findFirst({ where: { matterId, status: { not: "cumprido" } }, orderBy: [{ criticality: "asc" }, { dueAt: "asc" }] }) : null);
   if (!deadline) {
     await reply(person, "Não encontrei o prazo. Cite a demanda ou o cliente, por exemplo: \"antecipar o aviso da Nordeste para 15/03\".");
     return { ok: true };
@@ -410,7 +412,7 @@ async function proposeDeadlineChange(person: PersonCtx, date: Date, text: string
     toPersonId: person.id,
     continuation_for: person.id,
     message: {
-      body: `Vou mudar "${deadline.title.toLowerCase()}" de ${fmtDate(deadline.dueAt)} para ${fmtDate(date)}, daqui a ${daysBetween(at, date)} dias. Os lembretes e o painel acompanham a nova data. Confirma?`,
+      body: `Vou mudar o prazo "${deadline.title}" de ${fmtDate(deadline.dueAt)} para ${fmtDate(date)}, daqui a ${daysBetween(at, date)} dias. Os lembretes e o painel acompanham a nova data. Confirma?`,
       actions: [
         { label: "Confirmar", intent: "approve", primary: true },
         { label: "Cancelar", intent: "reject" },
@@ -430,11 +432,16 @@ registerContinuation("deadline.change", async ({ approval, decision, actor }) =>
   const at = await now();
   const tools = new Toolbelt({ agentCode: "controladoria", matterId: approval.matterId, approvalId: approval.id, reason: `Alteração de prazo confirmada por ${actor.name}`, channel: "whatsapp" });
   await tools.call("deadline.update", { deadlineId: p.deadlineId, dueAt: p.dueAt, source: `Alterado por ${actor.name} na conversa em ${fmtDate(at)}: "${p.requestText.slice(0, 80)}"` });
+  // Tarefa de preparo e lembrete na agenda acompanham a nova data.
+  const deadline = await db.deadline.findUniqueOrThrow({ where: { id: p.deadlineId } });
+  const due = new Date(p.dueAt);
+  await tools.call("task.create", { title: `Preparar: ${deadline.title}`, seatCode: deadline.responsibleSeatId ?? "advogado", agentCode: "controladoria", matterId: approval.matterId, dueAt: new Date(due.getTime() - 7 * 86_400_000).toISOString(), priority: "alta" });
+  await new Toolbelt({ agentCode: "secretaria", matterId: approval.matterId, reason: `Agenda acompanha o prazo alterado por ${actor.name}` }).call("calendar.schedule", { title: `Prazo: ${deadline.title}`, at: due.toISOString(), matterId: approval.matterId, seatCode: deadline.responsibleSeatId ?? "advogado" });
   await deliver({
     personId: actor.id,
     kind: "confirmacao",
     authorAgent: "controladoria",
-    body: `Prazo alterado para ${fmtDate(new Date(p.dueAt))}. A data anterior, ${fmtDate(new Date(p.oldDueAt))}, ficou na auditoria com a sua confirmação.`,
+    body: `Prazo alterado para ${fmtDate(new Date(p.dueAt))}. Atualizei a tarefa de preparo e a agenda. A data anterior, ${fmtDate(new Date(p.oldDueAt))}, ficou na auditoria com a sua confirmação.`,
     matterId: approval.matterId,
     cards: [{ type: "contexto", title: "Ver prazos da demanda", lines: [], href: approval.matterId ? `/demandas/${approval.matterId}?aba=prazos` : undefined }],
     continuation: true,
